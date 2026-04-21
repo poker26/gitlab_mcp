@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from . import __version__
 from .auth import require_api_key
-from .client import ToolError, get_gitlab_client
+from .client import get_gitlab_client
 from .tools import (
     issues,
     merge_requests,
@@ -229,11 +229,3 @@ async def rest_me():
 @router.get("/users", tags=["users"])
 async def rest_search_users(q: str, limit: int = Query(20, ge=1, le=100)):
     return users.search_users(q, limit)
-
-
-# Expose ToolError as a proper error in case any route raises it
-from fastapi import HTTPException, status
-
-
-async def _convert_tool_error(exc: ToolError):
-    raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
