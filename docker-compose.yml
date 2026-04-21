@@ -1,0 +1,31 @@
+services:
+  gitlab-mcp:
+    build: .
+    container_name: gitlab-mcp
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      # Bind to localhost only — public access goes through Traefik.
+      # If you run without Traefik, change to "8901:8901".
+      - "127.0.0.1:8901:8901"
+    networks:
+      - n8n_default
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=n8n_default"
+      # HTTPS router
+      - "traefik.http.routers.gitlab-mcp.rule=Host(`gitlabmcp.begemot26.ru`)"
+      - "traefik.http.routers.gitlab-mcp.entrypoints=websecure"
+      - "traefik.http.routers.gitlab-mcp.tls=true"
+      - "traefik.http.routers.gitlab-mcp.tls.certresolver=mytlschallenge"
+      # HTTP → HTTPS redirect
+      - "traefik.http.routers.gitlab-mcp-http.rule=Host(`gitlabmcp.begemot26.ru`)"
+      - "traefik.http.routers.gitlab-mcp-http.entrypoints=web"
+      - "traefik.http.routers.gitlab-mcp-http.middlewares=gitlab-mcp-redirect"
+      - "traefik.http.middlewares.gitlab-mcp-redirect.redirectscheme.scheme=https"
+      # Service (container port)
+      - "traefik.http.services.gitlab-mcp.loadbalancer.server.port=8901"
+
+networks:
+  n8n_default:
+    external: true
