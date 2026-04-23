@@ -5,6 +5,7 @@ from .issues import TOOLS as ISSUE_TOOLS
 from .merge_requests import TOOLS as MR_TOOLS
 from .pipelines import TOOLS as PIPELINE_TOOLS
 from .search import TOOLS as SEARCH_TOOLS
+from .events import TOOLS as EVENT_TOOLS
 from .users import TOOLS as USER_TOOLS
 
 ALL_TOOLS = (
@@ -14,6 +15,7 @@ ALL_TOOLS = (
     + MR_TOOLS
     + PIPELINE_TOOLS
     + SEARCH_TOOLS
+    + EVENT_TOOLS
     + USER_TOOLS
 )
 

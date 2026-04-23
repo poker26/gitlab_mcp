@@ -99,14 +99,22 @@ def list_commits(
     since: Optional[str] = None,
     until: Optional[str] = None,
     path: Optional[str] = None,
+    author: Optional[str] = None,
+    all_branches: bool = False,
+    with_stats: bool = False,
     limit: int = 20,
 ) -> list[dict]:
-    """List commits on a branch, optionally filtered by date range or file path.
+    """List commits on a branch, optionally filtered by date range / path / author.
 
     Args:
         ref_name: Branch/tag/SHA. Defaults to the project default branch.
         since, until: ISO-8601 timestamps, e.g. '2026-01-01T00:00:00Z'.
         path: Only commits that touched this file/dir.
+        author: filter by author name/email fragment.
+        all_branches: if True, include commits from all branches (GitLab `all=true`).
+            Useful for spotting commits that went directly to feature branches
+            without passing through an MR.
+        with_stats: include additions/deletions/total per commit (slower).
     """
     gl = get_gitlab_client()
     project = safe_call(gl.projects.get, project_id, lazy=True)
@@ -119,6 +127,12 @@ def list_commits(
         kwargs["until"] = until
     if path:
         kwargs["path"] = path
+    if author:
+        kwargs["author"] = author
+    if all_branches:
+        kwargs["all"] = True
+    if with_stats:
+        kwargs["with_stats"] = True
     commits = safe_call(project.commits.list, **kwargs)
     return [
         {
@@ -128,6 +142,7 @@ def list_commits(
             "author_name": c.author_name,
             "author_email": c.author_email,
             "created_at": c.created_at,
+            "stats": getattr(c, "stats", None),
             "web_url": getattr(c, "web_url", None),
         }
         for c in commits[:limit]

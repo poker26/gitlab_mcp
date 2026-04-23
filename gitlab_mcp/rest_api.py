@@ -17,6 +17,7 @@ from . import __version__
 from .auth import require_api_key
 from .client import ToolError, get_gitlab_client
 from .tools import (
+    events,
     issues,
     merge_requests,
     pipelines,
@@ -101,9 +102,22 @@ async def rest_commits(
     since: Optional[str] = None,
     until: Optional[str] = None,
     path: Optional[str] = None,
+    author: Optional[str] = None,
+    all_branches: bool = False,
+    with_stats: bool = False,
     limit: int = Query(20, ge=1, le=100),
 ):
-    return repository.list_commits(project_id, ref_name, since, until, path, limit)
+    return repository.list_commits(
+        project_id,
+        ref_name=ref_name,
+        since=since,
+        until=until,
+        path=path,
+        author=author,
+        all_branches=all_branches,
+        with_stats=with_stats,
+        limit=limit,
+    )
 
 
 # ---------- Issues ----------
@@ -152,6 +166,14 @@ async def rest_list_mrs(
     state: str = "opened",
     target_branch: Optional[str] = None,
     author_username: Optional[str] = None,
+    assignee_username: Optional[str] = None,
+    labels: Optional[str] = None,
+    updated_after: Optional[str] = None,
+    updated_before: Optional[str] = None,
+    created_after: Optional[str] = None,
+    created_before: Optional[str] = None,
+    order_by: Optional[str] = Query(None, description="created_at|updated_at"),
+    sort: Optional[str] = Query(None, pattern="^(asc|desc)$"),
     limit: int = Query(20, ge=1, le=100),
 ):
     return merge_requests.list_merge_requests(
@@ -159,8 +181,54 @@ async def rest_list_mrs(
         state=state,
         target_branch=target_branch,
         author_username=author_username,
+        assignee_username=assignee_username,
+        labels=labels,
+        updated_after=updated_after,
+        updated_before=updated_before,
+        created_after=created_after,
+        created_before=created_before,
+        order_by=order_by,
+        sort=sort,
         limit=limit,
     )
+
+
+@router.get("/groups/{group_id:path}/merge_requests", tags=["merge_requests"])
+async def rest_list_group_mrs(
+    group_id: str,
+    state: str = "opened",
+    target_branch: Optional[str] = None,
+    author_username: Optional[str] = None,
+    assignee_username: Optional[str] = None,
+    labels: Optional[str] = None,
+    updated_after: Optional[str] = None,
+    updated_before: Optional[str] = None,
+    created_after: Optional[str] = None,
+    created_before: Optional[str] = None,
+    order_by: Optional[str] = Query(None, description="created_at|updated_at"),
+    sort: Optional[str] = Query(None, pattern="^(asc|desc)$"),
+    limit: int = Query(20, ge=1, le=100),
+):
+    return merge_requests.list_group_merge_requests(
+        group_id,
+        state=state,
+        target_branch=target_branch,
+        author_username=author_username,
+        assignee_username=assignee_username,
+        labels=labels,
+        updated_after=updated_after,
+        updated_before=updated_before,
+        created_after=created_after,
+        created_before=created_before,
+        order_by=order_by,
+        sort=sort,
+        limit=limit,
+    )
+
+
+@router.get("/projects/{project_id:path}/merge_requests/{mr_iid}/approvals", tags=["merge_requests"])
+async def rest_mr_approvals(project_id: str, mr_iid: int):
+    return merge_requests.get_mr_approvals(project_id, mr_iid)
 
 
 @router.get("/projects/{project_id:path}/merge_requests/{mr_iid}", tags=["merge_requests"])
@@ -179,9 +247,26 @@ async def rest_list_pipelines(
     project_id: str,
     ref: Optional[str] = None,
     status: Optional[str] = None,
+    updated_after: Optional[str] = None,
+    updated_before: Optional[str] = None,
+    username: Optional[str] = None,
+    source: Optional[str] = None,
+    order_by: str = Query("id", description="id|updated_at|user_id|status"),
+    sort: str = Query("desc", pattern="^(asc|desc)$"),
     limit: int = Query(20, ge=1, le=100),
 ):
-    return pipelines.list_pipelines(project_id, ref=ref, status=status, limit=limit)
+    return pipelines.list_pipelines(
+        project_id,
+        ref=ref,
+        status=status,
+        updated_after=updated_after,
+        updated_before=updated_before,
+        username=username,
+        source=source,
+        order_by=order_by,
+        sort=sort,
+        limit=limit,
+    )
 
 
 @router.get("/projects/{project_id:path}/pipelines/{pipeline_id}", tags=["pipelines"])
@@ -229,6 +314,108 @@ async def rest_me():
 @router.get("/users", tags=["users"])
 async def rest_search_users(q: str, limit: int = Query(20, ge=1, le=100)):
     return users.search_users(q, limit)
+
+
+
+
+
+# ---------- Events ----------
+
+@router.get("/events", tags=["events"])
+async def rest_events_user(
+    action: Optional[str] = None,
+    target_type: Optional[str] = None,
+    after: Optional[str] = None,
+    before: Optional[str] = None,
+    sort: str = Query("desc", pattern="^(asc|desc)$"),
+    limit: int = Query(50, ge=1, le=100),
+):
+    return events.list_events(
+        scope="user",
+        action=action,
+        target_type=target_type,
+        after=after,
+        before=before,
+        sort=sort,
+        limit=limit,
+    )
+
+
+@router.get("/projects/{project_id:path}/events", tags=["events"])
+async def rest_events_project(
+    project_id: str,
+    action: Optional[str] = None,
+    target_type: Optional[str] = None,
+    after: Optional[str] = None,
+    before: Optional[str] = None,
+    sort: str = Query("desc", pattern="^(asc|desc)$"),
+    limit: int = Query(50, ge=1, le=100),
+):
+    return events.list_events(
+        scope="project",
+        scope_id=project_id,
+        action=action,
+        target_type=target_type,
+        after=after,
+        before=before,
+        sort=sort,
+        limit=limit,
+    )
+
+
+@router.get("/groups/{group_id:path}/events", tags=["events"])
+async def rest_events_group(
+    group_id: str,
+    action: Optional[str] = None,
+    target_type: Optional[str] = None,
+    after: Optional[str] = None,
+    before: Optional[str] = None,
+    sort: str = Query("desc", pattern="^(asc|desc)$"),
+    limit: int = Query(50, ge=1, le=100),
+):
+    return events.list_events(
+        scope="group",
+        scope_id=group_id,
+        action=action,
+        target_type=target_type,
+        after=after,
+        before=before,
+        sort=sort,
+        limit=limit,
+    )
+
+
+# ---------- Group issues ----------
+
+@router.get("/groups/{group_id:path}/issues", tags=["issues"])
+async def rest_list_group_issues(
+    group_id: str,
+    state: str = "opened",
+    labels: Optional[str] = None,
+    author_username: Optional[str] = None,
+    assignee_username: Optional[str] = None,
+    updated_after: Optional[str] = None,
+    updated_before: Optional[str] = None,
+    created_after: Optional[str] = None,
+    created_before: Optional[str] = None,
+    order_by: Optional[str] = None,
+    sort: Optional[str] = Query(None, pattern="^(asc|desc)$"),
+    limit: int = Query(20, ge=1, le=100),
+):
+    return issues.list_group_issues(
+        group_id,
+        state=state,
+        labels=labels,
+        author_username=author_username,
+        assignee_username=assignee_username,
+        updated_after=updated_after,
+        updated_before=updated_before,
+        created_after=created_after,
+        created_before=created_before,
+        order_by=order_by,
+        sort=sort,
+        limit=limit,
+    )
 
 
 # Expose ToolError as a proper error in case any route raises it

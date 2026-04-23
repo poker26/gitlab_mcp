@@ -1,4 +1,7 @@
-"""Pipeline and job tools: list, get, trigger, cancel, retry, job logs."""
+"""Pipeline and job tools: list, get, trigger, cancel, retry, job logs.
+
+Iteration 6: list_pipelines now accepts updated_after/before and order_by/sort.
+"""
 from __future__ import annotations
 
 from typing import Optional
@@ -10,21 +13,44 @@ def list_pipelines(
     project_id: str,
     ref: Optional[str] = None,
     status: Optional[str] = None,
+    updated_after: Optional[str] = None,
+    updated_before: Optional[str] = None,
+    username: Optional[str] = None,
+    source: Optional[str] = None,
+    order_by: str = "id",
+    sort: str = "desc",
     limit: int = 20,
 ) -> list[dict]:
     """List pipelines in a project.
 
     Args:
-        ref: Branch/tag name.
-        status: 'created', 'pending', 'running', 'success', 'failed', 'canceled', 'skipped', 'manual'.
+        ref: Branch or tag name.
+        status: 'created', 'pending', 'running', 'success', 'failed', 'canceled',
+                'skipped', 'manual'.
+        updated_after, updated_before: ISO-8601 timestamps, e.g. '2026-04-01T00:00:00Z'.
+        username: only pipelines triggered by this user.
+        source: 'push', 'schedule', 'api', 'web', 'trigger', 'merge_request_event', etc.
+        order_by: 'id', 'updated_at', 'user_id', 'status'. Default 'id'.
+        sort: 'asc' or 'desc'. Default 'desc'.
     """
     gl = get_gitlab_client()
     project = safe_call(gl.projects.get, project_id, lazy=True)
-    kwargs: dict = {"per_page": min(limit, 100), "get_all": False, "order_by": "id", "sort": "desc"}
-    if ref:
-        kwargs["ref"] = ref
-    if status:
-        kwargs["status"] = status
+    kwargs: dict = {
+        "per_page": min(limit, 100),
+        "get_all": False,
+        "order_by": order_by,
+        "sort": sort,
+    }
+    for name, val in [
+        ("ref", ref),
+        ("status", status),
+        ("updated_after", updated_after),
+        ("updated_before", updated_before),
+        ("username", username),
+        ("source", source),
+    ]:
+        if val:
+            kwargs[name] = val
     pipelines = safe_call(project.pipelines.list, **kwargs)
     return [
         {

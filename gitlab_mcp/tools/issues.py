@@ -152,8 +152,51 @@ def list_issue_comments(project_id: str, issue_iid: int, limit: int = 50) -> lis
     ]
 
 
+
+def list_group_issues(
+    group_id: str,
+    state: str = "opened",
+    labels: Optional[str] = None,
+    author_username: Optional[str] = None,
+    assignee_username: Optional[str] = None,
+    search: Optional[str] = None,
+    updated_after: Optional[str] = None,
+    updated_before: Optional[str] = None,
+    created_after: Optional[str] = None,
+    created_before: Optional[str] = None,
+    order_by: Optional[str] = None,
+    sort: Optional[str] = None,
+    limit: int = 20,
+) -> list[dict]:
+    """List issues across an entire group (including subgroups).
+
+    Wraps GitLab's /groups/:id/issues. Useful for digests that care about
+    "open issues in our domain" without iterating projects.
+    """
+    gl = get_gitlab_client()
+    group = safe_call(gl.groups.get, group_id, lazy=True)
+    kwargs: dict = {"state": state, "per_page": min(limit, 100), "get_all": False}
+    for name, val in [
+        ("labels", labels),
+        ("author_username", author_username),
+        ("assignee_username", assignee_username),
+        ("search", search),
+        ("updated_after", updated_after),
+        ("updated_before", updated_before),
+        ("created_after", created_after),
+        ("created_before", created_before),
+        ("order_by", order_by),
+        ("sort", sort),
+    ]:
+        if val:
+            kwargs[name] = val
+    issues = safe_call(group.issues.list, **kwargs)
+    return [_issue_summary(i) for i in issues[:limit]]
+
+
 TOOLS = [
     list_issues,
+    list_group_issues,
     get_issue,
     create_issue,
     update_issue,
